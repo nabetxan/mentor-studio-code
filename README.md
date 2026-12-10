@@ -16,7 +16,7 @@ Learn to code with an AI mentor workflow wired into `CLAUDE.md` and `AGENTS.md` 
 
 ## Quick Start
 
-1. Install [VS Code](https://code.visualstudio.com/) 1.85.0+
+1. Install [VS Code](https://code.visualstudio.com/) 1.101.0+
 2. If you want Claude Code support, install the [Claude Code Extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code)
 3. Install [Mentor Studio Code](https://marketplace.visualstudio.com/items?itemName=nabetxan.mentor-studio-code) from the Marketplace
 4. Click the Mentor Studio Code icon in the Activity Bar and press the **Setup** button
@@ -71,7 +71,7 @@ If you previously committed `.mentor/data.db` to git, Setup also offers a one-cl
 
 ## Quick Start
 
-1. [VS Code](https://code.visualstudio.com/) 1.85.0+ をインストール
+1. [VS Code](https://code.visualstudio.com/) 1.101.0+ をインストール
 2. Claude Code を使う場合は [Claude Code Extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code) をインストール
 3. マーケットプレイスから [Mentor Studio Code](https://marketplace.visualstudio.com/items?itemName=nabetxan.mentor-studio-code) をインストール
 4. アクティビティバーの Mentor Studio Code アイコンをクリックし、**Setup** ボタンを押す

@@ -12,8 +12,22 @@ All notable changes to "Mentor Studio Code" will be documented in this file.
 
 - Tightened mentor-session pacing rules.
 - Strengthened generated prompt guidance.
-- Pinned npm dependency versions and added npm install safeguards.
 - Updated Vitest wrapper scripts.
+- Minimum VS Code version is now 1.101.0, and Node.js 22.12.0 or later is required for development.
+- The extension is now disabled in untrusted (Restricted Mode) and virtual workspaces, because it reads and writes workspace files and installs a CLI that AI agents run.
+- Switched the repository from npm to pnpm. Supply-chain safeguards now live in `pnpm-workspace.yaml`: exact version pins, a 7-day minimum release age, a trust-downgrade check, and an allowlist for dependency install scripts. Running `npm install` in the repository is now rejected.
+
+### Security
+
+- Plan Panel and sidebar webview messages are validated at runtime before the extension acts on them.
+- File links from the Plan Panel and sidebar only open files inside the workspace, including when a symlink points outside it.
+- "Open data location" now reveals only the data directory the extension derives itself, ignoring any path sent by the webview.
+- Plan Panel scripts are restricted by a nonce-based Content Security Policy.
+- Database row lookups use bound parameters instead of string interpolation.
+- The CLI no longer resolves `Object.prototype` members (such as `constructor`) as commands.
+- "Add to Mentor Plan" rejects files outside the workspace.
+- The uninstall script no longer follows a symlinked `.mentor/config.json`.
+- GitHub Actions are pinned to commit SHAs, run with least-privilege permissions, and do not persist checkout credentials.
 
 ## [0.6.9] - 2026-05-04
 

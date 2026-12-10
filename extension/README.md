@@ -18,7 +18,7 @@ The dashboard displays your mentor session progress.
 
 ## Prerequisites
 
-- [VS Code](https://code.visualstudio.com/) 1.85.0 or later
+- [VS Code](https://code.visualstudio.com/) 1.101.0 or later
 - [Claude Code Extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code) installed if you want Claude Code support
 
 ## Installation
@@ -128,7 +128,7 @@ This extension bundles third-party code; see [THIRD_PARTY_NOTICES](THIRD_PARTY_N
 
 ## 前提条件
 
-- [VS Code](https://code.visualstudio.com/) 1.85.0 以上
+- [VS Code](https://code.visualstudio.com/) 1.101.0 以上
 - Claude Code を使う場合は [Claude Code Extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code) がインストールされていること
 
 ## インストール

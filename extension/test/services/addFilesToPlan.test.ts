@@ -21,6 +21,16 @@ function makeUri(fsPath: string): vscodeTypes.Uri {
   return { fsPath, toString: () => fsPath } as unknown as vscodeTypes.Uri;
 }
 
+function setWorkspaceFolders(
+  folders: { uri: vscodeMock.MockUri }[] | undefined,
+): void {
+  (
+    vscodeMock.workspace as unknown as {
+      workspaceFolders: { uri: vscodeMock.MockUri }[] | undefined;
+    }
+  ).workspaceFolders = folders;
+}
+
 // Helper to open read-only DB for assertions
 async function openReadOnly(
   dbPath: string,
@@ -47,6 +57,8 @@ describe("FileWatcherService.addFilesToPlan", () => {
       WASM,
     );
 
+    setWorkspaceFolders([{ uri: vscodeMock.Uri.file(env.dir) }]);
+
     // Add asRelativePath to workspace mock
     (
       vscodeMock.workspace as unknown as {
@@ -68,7 +80,33 @@ describe("FileWatcherService.addFilesToPlan", () => {
   });
 
   afterEach(() => {
+    setWorkspaceFolders(undefined);
     vi.restoreAllMocks();
+  });
+
+  it("files outside the workspace are not added and the user is told", async () => {
+    vi.spyOn(vscodeMock.window, "showInformationMessage").mockResolvedValue(
+      undefined,
+    );
+    const errSpy = vi
+      .spyOn(vscodeMock.window, "showErrorMessage")
+      .mockResolvedValue(undefined);
+
+    await svc.addFilesToPlan([
+      makeUri("/somewhere/else/outside.md"),
+      makeUri(join(env.dir, "inside.md")),
+    ]);
+
+    expect(errSpy).toHaveBeenCalledWith(
+      expect.stringContaining("1 file(s) outside the workspace"),
+    );
+    const db = await openReadOnly(env.paths.dbPath);
+    try {
+      const res = db.exec("SELECT filePath FROM plans");
+      expect(res[0]?.values.map(([fp]) => String(fp))).toEqual(["inside.md"]);
+    } finally {
+      db.close();
+    }
   });
 
   it("single .md file creates 1 plan with correct name and filePath (auto-activates when no active plan)", async () => {
