@@ -408,7 +408,20 @@ export class FileWatcherService implements vscode.Disposable {
     const mdUris = uris.filter((u) => u.fsPath.endsWith(".md"));
     const autoActivate = mdUris.length === 1;
 
-    for (const uri of mdUris) {
+    // Same rule as setFileAsSpec and the webview file pickers: plan files must
+    // live inside the workspace. Out-of-workspace paths would be stored as
+    // absolute paths, which the plan links refuse to open.
+    const inWorkspace = mdUris.filter((u) =>
+      vscode.workspace.getWorkspaceFolder(u),
+    );
+    const outside = mdUris.length - inWorkspace.length;
+    if (outside > 0) {
+      await vscode.window.showErrorMessage(
+        `${outside} file(s) outside the workspace were not added. File must be inside the workspace.`,
+      );
+    }
+
+    for (const uri of inWorkspace) {
       const relPath = vscode.workspace.asRelativePath(uri, false);
       const name = basename(relPath, ".md");
 

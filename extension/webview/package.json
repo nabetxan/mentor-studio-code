@@ -1,9 +1,9 @@
 {
   "name": "@mentor-studio/webview",
-  "version": "0.6.9",
+  "version": "0.6.10",
   "private": true,
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "build": "node esbuild.config.mjs",
@@ -11,17 +11,16 @@
     "test": "./scripts/run-vitest.sh run"
   },
   "dependencies": {
-    "@mentor-studio/shared": "*",
-    "react": "^18.3.0",
-    "react-dom": "^18.3.0"
+    "@mentor-studio/shared": "workspace:*",
+    "react": "18.3.0",
+    "react-dom": "18.3.0"
   },
   "devDependencies": {
-    "@testing-library/react": "^16.3.2",
-    "@types/react": "^18.3.0",
-    "@types/react-dom": "^18.3.0",
-    "esbuild": "^0.28.0",
-    "happy-dom": "^20.8.4",
-    "typescript": "^5.7.0",
-    "vitest": "^4.1.0"
+    "@testing-library/react": "16.3.2",
+    "@types/react": "18.3.0",
+    "@types/react-dom": "18.3.0",
+    "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
+    "typescript": "5.7.3"
   }
 }

@@ -7,7 +7,9 @@ function rowExists(
   table: "plans" | "tasks",
   id: number,
 ): boolean {
-  const r = db.exec(`SELECT 1 FROM ${table} WHERE id = ${id}`);
+  // Table name comes from a closed union; id is always bound as a parameter
+  // so a malformed value from the webview can never become SQL.
+  const r = db.exec(`SELECT 1 FROM ${table} WHERE id = ?`, [id]);
   return Boolean(r[0]?.values?.length);
 }
 

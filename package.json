@@ -2,20 +2,25 @@
   "name": "mentor-studio-code",
   "license": "MIT",
   "private": true,
-  "workspaces": [
-    "packages/*",
-    "extension",
-    "extension/webview"
-  ],
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.12.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "11.29.0",
+      "onFail": "error"
+    }
   },
   "scripts": {
-    "build": "npm run build --workspaces",
-    "package:extension": "npm run build && npm --prefix extension run package:vsix",
-    "test": "npm run test --workspaces --if-present"
+    "build": "pnpm -r run build",
+    "package:extension": "pnpm run build && pnpm --filter ./extension run package:vsix",
+    "test": "pnpm -r --if-present run test"
   },
   "devDependencies": {
-    "@vscode/vsce": "^3.9.1"
+    "@testing-library/react": "16.3.2",
+    "@vscode/vsce": "3.9.2",
+    "happy-dom": "21.0.4",
+    "vitest": "4.1.12"
   }
 }
