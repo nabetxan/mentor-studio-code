@@ -4,24 +4,42 @@ on:
   release:
     types: [published]
 
+# Least privilege: the job only needs to read the repo. The Marketplace token
+# (VSCE_PAT) is exposed solely to the publish step below.
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          node-version: 22
+          persist-credentials: false
 
+      # pnpm version comes from "devEngines.packageManager" in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # Active LTS (supported until 2029-04-30); matches local development.
+          node-version: 26
+          # Don't reuse a possibly stale Node from the runner's tool cache;
+          # always resolve the newest 26.x so security releases are picked up.
+          check-latest: true
+
+      # Supply-chain policy (minimumReleaseAge, trustPolicy, allowBuilds) lives
+      # in pnpm-workspace.yaml; --frozen-lockfile fails on any lockfile drift.
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
-      - name: Build extension
-        run: npm run build --workspace=extension
+      # Build every workspace package: the .vsix ships extension/dist and
+      # extension/webview/dist, and both are gitignored.
+      - name: Build
+        run: pnpm run build
 
       - name: Publish to VS Code Marketplace
-        run: npx @vscode/vsce publish --no-dependencies
+        run: pnpm exec vsce publish --no-dependencies
         working-directory: extension
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
