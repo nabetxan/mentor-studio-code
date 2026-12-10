@@ -2,7 +2,7 @@
 
 All notable changes to "Mentor Studio Code" will be documented in this file.
 
-## [0.6.10] - 2026-05-16
+## [0.6.11] - Unreleased
 
 ### Added
 
@@ -12,7 +12,11 @@ All notable changes to "Mentor Studio Code" will be documented in this file.
 
 - Tightened mentor-session pacing rules.
 - Strengthened generated prompt guidance.
-- Updated Vitest wrapper scripts.
+
+## [0.6.10] - 2026-12-10
+
+### Changed
+
 - Minimum VS Code version is now 1.101.0, and Node.js 22.12.0 or later is required for development.
 - The extension is now disabled in untrusted (Restricted Mode) and virtual workspaces, because it reads and writes workspace files and installs a CLI that AI agents run.
 - Switched the repository from npm to pnpm. Supply-chain safeguards now live in `pnpm-workspace.yaml`: exact version pins, a 7-day minimum release age, a trust-downgrade check, and an allowlist for dependency install scripts. Running `npm install` in the repository is now rejected.
