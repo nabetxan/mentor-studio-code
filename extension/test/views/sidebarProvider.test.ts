@@ -685,4 +685,69 @@ describe("SidebarProvider", () => {
       view.__trigger({ type: "clearFile", field: "plan" }),
     ).rejects.toThrow("mentorFiles.plan is managed by Plan Panel, not Sidebar");
   });
+  describe("webview message hardening", () => {
+    function setup() {
+      const provider = new SidebarProvider(
+        vscodeMock.Uri.file("/ext") as unknown as ConstructorParameters<
+          typeof SidebarProvider
+        >[0],
+      );
+      const view = makeView();
+      provider.resolveWebviewView(
+        view as unknown as Parameters<typeof provider.resolveWebviewView>[0],
+      );
+      return { provider, view };
+    }
+
+    it("openFile opens workspace-relative paths", async () => {
+      const showSpy = vi
+        .spyOn(vscodeMock.window, "showTextDocument")
+        .mockResolvedValue(undefined as never);
+      const { view } = setup();
+      await view.__trigger({ type: "openFile", relativePath: "docs/spec.md" });
+      expect(showSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ fsPath: "/workspace/docs/spec.md" }),
+        expect.objectContaining({ preview: true }),
+      );
+    });
+
+    it.each(["/etc/passwd", "../outside.md", "a/../../outside.md"])(
+      "openFile refuses %s (outside the workspace)",
+      async (relativePath) => {
+        const showSpy = vi.spyOn(vscodeMock.window, "showTextDocument");
+        const errSpy = vi.spyOn(vscodeMock.window, "showErrorMessage");
+        const { view } = setup();
+        await view.__trigger({ type: "openFile", relativePath });
+        expect(showSpy).not.toHaveBeenCalled();
+        expect(errSpy).toHaveBeenCalledWith(
+          expect.stringMatching(
+            /Only files inside the workspace|ワークスペース外のファイルは開けません/,
+          ),
+        );
+      },
+    );
+
+    it("openDataLocation ignores the path supplied by the webview", async () => {
+      const execSpy = vi.spyOn(vscodeMock.commands, "executeCommand");
+      const { view } = setup();
+      // No config.json in the mock workspace → no derived data location, so
+      // nothing is revealed even though the webview asked for /etc.
+      await view.__trigger({ type: "openDataLocation", path: "/etc" });
+      expect(execSpy).not.toHaveBeenCalledWith(
+        "revealFileInOS",
+        expect.anything(),
+      );
+    });
+
+    it.each(["1; DROP TABLE plans", -1, 1.5, null])(
+      "activatePlan ignores invalid id %j",
+      async (id) => {
+        const { provider, view } = setup();
+        const activatePlan = vi.fn(() => Promise.resolve());
+        provider.setPlanHandlers({ ...noopPlanHandlers(), activatePlan });
+        await view.__trigger({ type: "activatePlan", id });
+        expect(activatePlan).not.toHaveBeenCalled();
+      },
+    );
+  });
 });

@@ -20,3 +20,6 @@ settings.local.json
 .mentor/
 .mentorbackup*
 demo/
+
+# Local scratch notes (PRDs, issue drafts)
+.scratch/

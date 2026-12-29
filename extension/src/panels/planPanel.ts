@@ -1,8 +1,9 @@
 import type { Locale, PlanStatus } from "@mentor-studio/shared";
-import * as path from "node:path";
 import * as vscode from "vscode";
 import { BroadcastBus } from "../services/broadcastBus";
 import { resolveLocale } from "../utils/locale";
+import { getNonce } from "../utils/nonce";
+import { isRowId, resolveInsideRoot } from "../utils/safePath";
 import { toWorkspaceRelative } from "../utils/workspacePath";
 import type { PanelRequest } from "./protocol";
 import { readSnapshot } from "./snapshot";
@@ -126,18 +127,51 @@ export class PlanPanel {
     // Message handler — the third arg (this.disposables) auto-tracks the disposable
     this.panel.webview.onDidReceiveMessage(
       async (raw: unknown) => {
-        const req = raw as PanelRequest;
+        if (!isWellFormedRequest(raw)) {
+          // Settle the webview's pending request (if it has one) so its UI
+          // does not wait forever, but never act on the malformed payload.
+          const r =
+            typeof raw === "object" && raw !== null
+              ? (raw as Record<string, unknown>)
+              : {};
+          if (typeof r.requestId === "string") {
+            void this.panel.webview.postMessage(
+              r.type === "pickPlanFile"
+                ? {
+                    type: "pickPlanFileResult",
+                    requestId: r.requestId,
+                    filePath: null,
+                  }
+                : {
+                    type: "writeError",
+                    requestId: r.requestId,
+                    error: "invalid_request",
+                  },
+            );
+          }
+          return;
+        }
+        const req = raw;
         switch (req.type) {
           case "ready":
             await this.sendInitData();
             return;
           case "openMarkdownFile": {
             const wsRoot = vscode.workspace.workspaceFolders?.[0]?.uri;
-            const uri = path.isAbsolute(req.filePath)
-              ? vscode.Uri.file(req.filePath)
-              : wsRoot
-                ? vscode.Uri.joinPath(wsRoot, req.filePath)
-                : vscode.Uri.file(req.filePath);
+            // Plan file paths come from the DB, which the AI-driven CLI can
+            // write. Refuse anything that resolves outside the workspace.
+            const resolved = wsRoot
+              ? resolveInsideRoot(wsRoot.fsPath, req.filePath)
+              : null;
+            if (!resolved) {
+              void vscode.window.showErrorMessage(
+                this.cachedLocale === "ja"
+                  ? `ワークスペース外のファイルは開けません: ${req.filePath}`
+                  : `Only files inside the workspace can be opened: ${req.filePath}`,
+              );
+              return;
+            }
+            const uri = vscode.Uri.file(resolved);
             try {
               await vscode.window.showTextDocument(uri, { preview: true });
             } catch (e) {
@@ -310,6 +344,7 @@ export class PlanPanel {
     const scriptUri = webview.asWebviewUri(
       vscode.Uri.joinPath(extensionUri, "dist", "plan-panel.js"),
     );
+    const nonce = getNonce();
 
     return /* html */ `<!DOCTYPE html>
 <html lang="en">
@@ -317,13 +352,73 @@ export class PlanPanel {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src 'unsafe-inline'; script-src ${webview.cspSource};">
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
   <title>Plan Panel</title>
 </head>
 <body>
   <div id="root"></div>
-  <script src="${scriptUri}"></script>
+  <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
+  }
+}
+
+const PLAN_STATUSES: ReadonlySet<string> = new Set<PlanStatus>([
+  "active",
+  "queued",
+  "paused",
+  "backlog",
+  "completed",
+  "removed",
+]);
+
+/**
+ * Runtime shape check for messages from the Plan Panel webview. The TS types
+ * in protocol.ts are compile-time only; this guards the extension host against
+ * malformed or hostile payloads (e.g. if the webview were ever compromised).
+ */
+export function isWellFormedRequest(raw: unknown): raw is PanelRequest {
+  if (typeof raw !== "object" || raw === null) return false;
+  const m = raw as Record<string, unknown>;
+  const hasRequestId = typeof m.requestId === "string";
+  switch (m.type) {
+    case "ready":
+      return true;
+    case "openMarkdownFile":
+      return typeof m.filePath === "string";
+    case "pickPlanFile":
+      return hasRequestId;
+    case "reorderPlans":
+      return (
+        hasRequestId &&
+        Array.isArray(m.orderedIds) &&
+        (m.orderedIds as unknown[]).every(isRowId)
+      );
+    case "createPlan":
+      return (
+        hasRequestId &&
+        typeof m.name === "string" &&
+        typeof m.filePath === "string"
+      );
+    case "updatePlan":
+      return (
+        hasRequestId &&
+        isRowId(m.id) &&
+        (m.name === undefined || typeof m.name === "string") &&
+        (m.filePath === undefined ||
+          m.filePath === null ||
+          typeof m.filePath === "string")
+      );
+    case "removePlan":
+      return hasRequestId && isRowId(m.id);
+    case "setPlanStatus":
+      return (
+        hasRequestId &&
+        isRowId(m.id) &&
+        typeof m.toStatus === "string" &&
+        PLAN_STATUSES.has(m.toStatus)
+      );
+    default:
+      return false;
   }
 }

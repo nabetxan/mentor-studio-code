@@ -6,9 +6,7 @@ import type {
   Locale,
   MentorEntrypointFileStatus,
   MentorStudioConfig,
-  WebviewMessage,
 } from "@mentor-studio/shared";
-import * as path from "node:path";
 import * as vscode from "vscode";
 import {
   ensureProjectAgentsMdEntrypoint,
@@ -21,6 +19,8 @@ import {
 import { parseConfig } from "../services/dataParser";
 import { derivePaths } from "../utils/derivePaths";
 import { getNonce } from "../utils/nonce";
+import { resolveInsideRoot } from "../utils/safePath";
+import { isWellFormedSidebarMessage } from "./sidebarMessageGuard";
 import { toWorkspaceRelative } from "../utils/workspacePath";
 
 export class SidebarProvider implements vscode.WebviewViewProvider {
@@ -91,7 +91,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     );
 
     const messageDisposable = webviewView.webview.onDidReceiveMessage(
-      async (message: WebviewMessage) => {
+      async (raw: unknown) => {
+        if (!isWellFormedSidebarMessage(raw)) return;
+        const message = raw;
         if (message.type === "ready") {
           await this.flushState();
         } else if (message.type === "copy") {
@@ -176,12 +178,19 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           }
         } else if (message.type === "openFile") {
           const wsRoot = vscode.workspace.workspaceFolders?.[0]?.uri;
-          const fileUri = path.isAbsolute(message.relativePath)
-            ? vscode.Uri.file(message.relativePath)
-            : wsRoot
-              ? vscode.Uri.joinPath(wsRoot, message.relativePath)
-              : null;
-          if (fileUri) {
+          // Only open files inside the workspace — the path can originate
+          // from workspace data (config.json / DB), which may be untrusted.
+          const resolved = wsRoot
+            ? resolveInsideRoot(wsRoot.fsPath, message.relativePath)
+            : null;
+          const fileUri = resolved ? vscode.Uri.file(resolved) : null;
+          if (!fileUri) {
+            vscode.window.showErrorMessage(
+              this.isJa
+                ? "ワークスペース外のファイルは開けません。"
+                : "Only files inside the workspace can be opened.",
+            );
+          } else {
             try {
               await vscode.window.showTextDocument(fileUri, { preview: true });
             } catch {
@@ -339,9 +348,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             opts,
           );
         } else if (message.type === "openDataLocation") {
+          // Ignore the path the webview sends; reveal only the data directory
+          // the extension itself derives for this workspace.
+          const location = await this.buildDataLocation();
+          if (!location) return;
           await vscode.commands.executeCommand(
             "revealFileInOS",
-            vscode.Uri.file(message.path),
+            vscode.Uri.file(location.dirPath),
           );
         } else if (message.type === "openExtensionsView") {
           await vscode.commands.executeCommand("workbench.view.extensions");

@@ -50,7 +50,10 @@ function findWorkspacePaths() {
           ".mentor",
           "config.json",
         );
-        if (fs.existsSync(authConfigPath)) {
+        if (
+          path.isAbsolute(config.workspacePath) &&
+          isRegularConfigFile(authConfigPath)
+        ) {
           configPath = authConfigPath;
         }
       }
@@ -67,7 +70,21 @@ function findWorkspacePaths() {
   return workspacePaths;
 }
 
+// Refuse to follow symlinks: a repository could ship `.mentor/config.json` as a
+// link to some other JSON file, and this script must only ever rewrite a real
+// config.json that sits in a real `.mentor` directory.
+function isRegularConfigFile(configPath) {
+  try {
+    const mentorDir = path.dirname(configPath);
+    if (!fs.lstatSync(mentorDir).isDirectory()) return false;
+    return fs.lstatSync(configPath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function updateConfig(configPath) {
+  if (!isRegularConfigFile(configPath)) return;
   try {
     const raw = fs.readFileSync(configPath, "utf-8");
     const config = JSON.parse(raw);

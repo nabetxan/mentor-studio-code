@@ -1,0 +1,35 @@
+packages:
+  - "packages/*"
+  - "extension"
+  - "extension/webview"
+
+# --- Supply-chain hardening -------------------------------------------------
+# Only resolve versions that have been public for at least 7 days. Most
+# hijacked releases are detected and unpublished well within that window.
+minimumReleaseAge: 10080 # minutes (7 days)
+
+# Fail the install when a package's trust level drops compared with earlier
+# releases (e.g. a version suddenly published without provenance).
+trustPolicy: no-downgrade
+# Reviewed exceptions (keep exact versions so new releases are still checked):
+trustPolicyExclude:
+  # Published 2024-11-13 by the long-time maintainer, like every other version.
+  # Flagged only because newer 7.x releases carry provenance and the 6.x line
+  # never did. Required by @types/node 22.
+  - "undici-types@6.21.0"
+
+# Dependency install scripts are blocked unless listed here. With
+# strictDepBuilds (default: true) an unlisted script fails the install, so any
+# new dependency that wants to run code at install time must be reviewed.
+allowBuilds:
+  # Verifies/links its platform binary (@esbuild/<platform>).
+  esbuild: true
+  # Downloads a signing binary over HTTPS; not needed to package or publish.
+  "@vscode/vsce-sign": false
+  # Native credential store for `vsce login`; CI uses VSCE_PAT instead.
+  keytar: false
+  # macOS file-watch native module pulled in by test tooling; optional.
+  fsevents: false
+
+# Pin exact versions when adding dependencies (was save-exact in .npmrc).
+saveExact: true

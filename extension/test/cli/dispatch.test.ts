@@ -24,6 +24,19 @@ describe("dispatch", () => {
     });
   });
 
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+    "does not resolve prototype member %s as a command",
+    async (command) => {
+      const out = await dispatch({
+        command,
+        argJson: undefined,
+        paths,
+        commands: {},
+      });
+      expect(out).toMatchObject({ ok: false, error: "unknown_command" });
+    },
+  );
+
   it("returns invalid_json on malformed argJson", async () => {
     const out = await dispatch({
       command: "x",

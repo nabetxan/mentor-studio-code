@@ -305,27 +305,40 @@ describe("PlanPanel", () => {
     );
   });
 
-  it("'openMarkdownFile' opens an absolute path via showTextDocument", async () => {
+  function withWorkspaceRoot(root: string): () => void {
+    const wsMutable = vscodeMock.workspace as unknown as {
+      workspaceFolders: { uri: vscodeMock.MockUri }[] | undefined;
+    };
+    wsMutable.workspaceFolders = [{ uri: vscodeMock.Uri.file(root) }];
+    return () => {
+      wsMutable.workspaceFolders = undefined;
+    };
+  }
+
+  it("'openMarkdownFile' opens an absolute path inside the workspace", async () => {
     const showSpy = vi.spyOn(vscodeMock.window, "showTextDocument");
-    const { panel } = createPanel();
+    showSpy.mockClear();
+    const restore = withWorkspaceRoot("/workspace");
+    try {
+      const { panel } = createPanel();
+      await panel.webview.__triggerMessage({
+        type: "openMarkdownFile",
+        filePath: "/workspace/plan.md",
+      });
 
-    await panel.webview.__triggerMessage({
-      type: "openMarkdownFile",
-      filePath: "/workspace/plan.md",
-    });
-
-    expect(showSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ fsPath: "/workspace/plan.md" }),
-      expect.objectContaining({ preview: true }),
-    );
+      expect(showSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ fsPath: "/workspace/plan.md" }),
+        expect.objectContaining({ preview: true }),
+      );
+    } finally {
+      restore();
+    }
   });
 
   it("'openMarkdownFile' resolves a relative path against the workspace root", async () => {
     const showSpy = vi.spyOn(vscodeMock.window, "showTextDocument");
-    const wsMutable = vscodeMock.workspace as unknown as {
-      workspaceFolders: { uri: vscodeMock.MockUri }[] | undefined;
-    };
-    wsMutable.workspaceFolders = [{ uri: vscodeMock.Uri.file("/repo") }];
+    showSpy.mockClear();
+    const restore = withWorkspaceRoot("/repo");
     try {
       const { panel } = createPanel();
       await panel.webview.__triggerMessage({
@@ -338,24 +351,85 @@ describe("PlanPanel", () => {
         expect.objectContaining({ preview: true }),
       );
     } finally {
-      wsMutable.workspaceFolders = undefined;
+      restore();
     }
   });
+
+  it.each(["/etc/passwd", "../outside.md", "docs/../../outside.md"])(
+    "'openMarkdownFile' refuses %s (outside the workspace)",
+    async (filePath) => {
+      const showSpy = vi.spyOn(vscodeMock.window, "showTextDocument");
+      showSpy.mockClear();
+      const errSpy = vi.spyOn(vscodeMock.window, "showErrorMessage");
+      errSpy.mockClear();
+      const restore = withWorkspaceRoot("/repo");
+      try {
+        const { panel } = createPanel();
+        await panel.webview.__triggerMessage({
+          type: "openMarkdownFile",
+          filePath,
+        });
+
+        expect(showSpy).not.toHaveBeenCalled();
+        expect(errSpy).toHaveBeenCalledWith(
+          expect.stringContaining("Only files inside the workspace"),
+        );
+      } finally {
+        restore();
+      }
+    },
+  );
 
   it("'openMarkdownFile' shows an error when the file cannot be opened", async () => {
     const errSpy = vi.spyOn(vscodeMock.window, "showErrorMessage");
     vi.spyOn(vscodeMock.window, "showTextDocument").mockRejectedValueOnce(
       new Error("file not found"),
     );
+    const restore = withWorkspaceRoot("/repo");
+    try {
+      const { panel } = createPanel();
+      await panel.webview.__triggerMessage({
+        type: "openMarkdownFile",
+        filePath: "missing/plan.md",
+      });
+
+      expect(errSpy).toHaveBeenCalledWith(
+        expect.stringContaining("Failed to open missing/plan.md"),
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it.each([
+    { type: "removePlan", requestId: "r1", id: "1; DROP TABLE plans" },
+    { type: "removePlan", requestId: "r1", id: -1 },
+    { type: "setPlanStatus", requestId: "r1", id: 1, toStatus: "hacked" },
+    { type: "reorderPlans", requestId: "r1", orderedIds: [1, "2"] },
+    { type: "createPlan", requestId: "r1", name: 1, filePath: "a.md" },
+    { type: "unknownType" },
+    null,
+    "ready",
+  ])("ignores malformed request %j", async (msg) => {
     const { panel } = createPanel();
+    const planWritesMod = await import("../../src/panels/writes/planWrites.js");
+    vi.mocked(planWritesMod.removePlan).mockClear();
+    vi.mocked(planWritesMod.changeStatus).mockClear();
+    vi.mocked(planWritesMod.reorderPlans).mockClear();
+    vi.mocked(planWritesMod.addPlanToBacklog).mockClear();
 
-    await panel.webview.__triggerMessage({
-      type: "openMarkdownFile",
-      filePath: "/missing/plan.md",
-    });
+    await panel.webview.__triggerMessage(msg);
 
-    expect(errSpy).toHaveBeenCalledWith(
-      expect.stringContaining("Failed to open /missing/plan.md"),
+    expect(planWritesMod.removePlan).not.toHaveBeenCalled();
+    expect(planWritesMod.changeStatus).not.toHaveBeenCalled();
+    expect(planWritesMod.reorderPlans).not.toHaveBeenCalled();
+    expect(planWritesMod.addPlanToBacklog).not.toHaveBeenCalled();
+    const hasRequestId =
+      typeof msg === "object" && msg !== null && "requestId" in msg;
+    expect(panel.__posted).toEqual(
+      hasRequestId
+        ? [{ type: "writeError", requestId: "r1", error: "invalid_request" }]
+        : [],
     );
   });
 

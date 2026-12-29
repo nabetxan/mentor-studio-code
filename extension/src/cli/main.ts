@@ -21,8 +21,15 @@ export interface DispatchInput {
 }
 
 export async function dispatch(input: DispatchInput): Promise<CommandResult> {
-  const handler = input.commands[input.command];
-  if (!handler) {
+  // Own-property lookup only: "constructor", "__proto__", "toString" etc.
+  // must not resolve to Object.prototype members.
+  const handler = Object.prototype.hasOwnProperty.call(
+    input.commands,
+    input.command,
+  )
+    ? input.commands[input.command]
+    : undefined;
+  if (typeof handler !== "function") {
     return { ok: false, error: "unknown_command", detail: input.command };
   }
   let args: unknown = undefined;
@@ -71,7 +78,7 @@ export async function main(argv: string[]): Promise<void> {
   }
   // Verify command existence BEFORE resolving paths so unknown_command
   // short-circuits without requiring an initialized workspace.
-  if (!(command in COMMANDS)) {
+  if (!Object.prototype.hasOwnProperty.call(COMMANDS, command)) {
     process.stdout.write(
       JSON.stringify({
         ok: false,
