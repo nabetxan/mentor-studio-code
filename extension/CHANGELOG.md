@@ -2,7 +2,7 @@
 
 All notable changes to "Mentor Studio Code" will be documented in this file.
 
-## [0.6.11] - Unreleased
+## [0.6.11] - 2027-01-01
 
 ### Added
 
