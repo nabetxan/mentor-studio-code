@@ -2,6 +2,17 @@
 
 All notable changes to "Mentor Studio Code" will be documented in this file.
 
+## [0.6.11] - 2027-01-01
+
+### Added
+
+- Mentor session templates now support an optional Plan Orientation Map when a new active plan starts, letting the AI create a Mermaid, HTML/SVG, or short-text learning map under `.mentor/` before teaching begins.
+
+### Changed
+
+- Tightened mentor-session pacing rules.
+- Strengthened generated prompt guidance.
+
 ## [0.6.10] - 2026-12-10
 
 ### Changed
